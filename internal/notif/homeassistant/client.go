@@ -110,25 +110,28 @@ func (c *Client) Send(entry model.NotifEntry) error {
 		return token.Error()
 	}
 
-	// Prepare the state payload
-	// Use image tag as the display version, fall back to digest suffix
-	latestVersion := entry.Image.Tag
-	if latestVersion == "" || latestVersion == "latest" {
-		latestVersion = getLast8Chars(entry.Manifest.Digest.String())
+	// Prepare the state payload.
+	//
+	// Home Assistant marks an `update` entity "on" iff installed_version !=
+	// latest_version. Comparing the image *tag* is useless for tag-pinned
+	// images (:beta, :release, :main, :9, :alpine ...): the tag never changes
+	// even when the digest behind it does, so those images would never report
+	// an update. Encode the digest as "<tag>@<short-digest>" instead.
+	//
+	// PrevManifest.Digest is the digest Diun last recorded in its DB;
+	// Manifest.Digest is the freshly fetched registry digest. Both come from
+	// the same registry source so they are directly comparable (unlike a
+	// container's RepoDigest, which can be a different manifest-list entry).
+	// On an update the two differ and the entity turns on; for new or
+	// unchanged images they match and it stays off.
+	tag := entry.Image.Tag
+	if tag == "" {
+		tag = "latest"
 	}
-	var installedVersion string
+	latestVersion := tag + "@" + getLast8Chars(entry.Manifest.Digest.String())
+	installedVersion := latestVersion
 	if entry.PrevManifest.Digest != "" {
-		prevTag := entry.Image.Tag // same tag, different digest
-		if prevTag == "" || prevTag == "latest" {
-			installedVersion = getLast8Chars(entry.PrevManifest.Digest.String())
-		} else if entry.Status == model.ImageStatusUpdate {
-			// Tag is the same but digest changed — show digest to differentiate
-			installedVersion = getLast8Chars(entry.PrevManifest.Digest.String())
-		} else {
-			installedVersion = latestVersion
-		}
-	} else {
-		installedVersion = latestVersion
+		installedVersion = tag + "@" + getLast8Chars(entry.PrevManifest.Digest.String())
 	}
 
 	statePayload := map[string]interface{}{
