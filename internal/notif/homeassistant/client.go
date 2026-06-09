@@ -69,7 +69,18 @@ func (c *Client) Send(entry model.NotifEntry) error {
 	stateTopic := fmt.Sprintf("%s/%s/%s/%s/state", c.cfg.DiscoveryPrefix, c.cfg.Component, c.cfg.NodeName, sanitizedImage)
 
 	broker := fmt.Sprintf("%s://%s:%d", c.cfg.Scheme, c.cfg.Host, c.cfg.Port)
-	opts := MQTT.NewClientOptions().AddBroker(broker).SetClientID(c.cfg.Client).SetWill(availabilityTopic, "offline", byte(c.cfg.QoS), true)
+	opts := MQTT.NewClientOptions().
+		AddBroker(broker).
+		SetClientID(c.cfg.Client).
+		SetWill(availabilityTopic, "offline", byte(c.cfg.QoS), true).
+		// Re-arm availability on every successful (re)connection. paho
+		// auto-reconnects transparently after a drop, and those reconnects
+		// never re-enter the Send() connect branch below — so publishing
+		// "online" here is the only place that reliably clears a retained
+		// "offline" LWT. Pairs with SetWill to give HA accurate liveness.
+		SetOnConnectHandler(func(client MQTT.Client) {
+			client.Publish(availabilityTopic, byte(c.cfg.QoS), true, "online")
+		})
 	opts.Username = username
 	opts.Password = password
 
@@ -79,11 +90,6 @@ func (c *Client) Send(entry model.NotifEntry) error {
 	if !c.mqttClient.IsConnected() {
 		if token := c.mqttClient.Connect(); token.Wait() && token.Error() != nil {
 			c.mqttClient = nil
-			return token.Error()
-		}
-
-		// Publish availability on (re)connect
-		if token := c.mqttClient.Publish(availabilityTopic, byte(c.cfg.QoS), true, "online"); token.Wait() && token.Error() != nil {
 			return token.Error()
 		}
 	}
