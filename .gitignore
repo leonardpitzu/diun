@@ -1,1 +1,4 @@
 /bin
+
+# Agent memory (local only — never publish)
+AGENTS.md
