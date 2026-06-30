@@ -180,6 +180,7 @@ jobs:
           name: diun-${{ env.PLATFORM_PAIR }}
           path: ${{ env.DESTDIR }}
           if-no-files-found: error
+          retention-days: 7
 
   release:
     runs-on: ubuntu-latest
