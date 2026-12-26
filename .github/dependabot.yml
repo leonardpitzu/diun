@@ -1,10 +1,13 @@
+# Security fixes only: the limit of 0 turns the monthly version bumps off, and
+# GitHub still opens a pull request for a published hole. Everything else comes
+# with a merge from upstream, which bumps of our own would only conflict with.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels:
       - dependencies
       - automated
@@ -13,7 +16,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels:
       - dependencies
       - automated
@@ -22,7 +25,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
     labels:
       - dependencies
       - automated
